@@ -21,6 +21,8 @@ export default {
   // With neither, the music button is hidden.
   music: {
     playlistId: '',
-    tracks: [],
+    tracks: [
+      { id: 'Q7zrsZrbDhM', title: 'Your Own Personal Universe' },
+    ],
   },
 };

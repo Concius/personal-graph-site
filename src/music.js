@@ -39,6 +39,10 @@ export function initMusic() {
   section.hidden = !settings.showMusicPlayer;
   let player = null;
   let index = 0;
+  // One video: no previous/next or list, and it loops. A playlist or several videos: full controls.
+  const single = tracks.length === 1;
+  $('#music-prev').hidden = single;
+  $('#music-next').hidden = single;
 
   const renderList = () => {
     list.replaceChildren(...tracks.map((track, i) => el('li', {}, [
@@ -49,7 +53,7 @@ export function initMusic() {
         text: track.title || `Track ${i + 1}`,
       }),
     ])));
-    list.hidden = !tracks.length;
+    list.hidden = tracks.length < 2;
     trackLabel.textContent = tracks.length ? (tracks[index]?.title || '') : 'YouTube playlist';
   };
 
@@ -78,6 +82,7 @@ export function initMusic() {
           rel: 0,
           origin: location.origin,
           ...(playlistId && !tracks.length ? { listType: 'playlist', list: playlistId } : {}),
+          ...(single ? { loop: 1, playlist: tracks[0].id } : {}),
         },
         events: {
           onStateChange: (event) => {

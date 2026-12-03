@@ -359,6 +359,7 @@ html:not(.js) .graph-status, html:not(.js) #cluster-indicator { display: none; }
   color: var(--text); cursor: pointer;
 }
 .music-controls button:hover { background: rgba(255, 255, 255, 0.2); }
+.music-controls button[hidden] { display: none; }
 #music-track { flex: 1; min-width: 0; font-size: 13px; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #music-list { list-style: none; max-height: 140px; overflow-y: auto; font-size: 13px; }
 #music-list button {
