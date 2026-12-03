@@ -1,0 +1,25 @@
+name: Rebuild from Notion
+
+# Vercel only reads Notion when it builds. This rebuilds the site every night and
+# whenever you press "Run workflow" on the Actions tab (also in the GitHub mobile app).
+on:
+  schedule:
+    - cron: '17 6 * * *' # 06:17 UTC, 03:17 in São Paulo
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger the Vercel deploy hook
+        env:
+          HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::error::Add the VERCEL_DEPLOY_HOOK secret (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          curl -fsS -X POST "$HOOK" > /dev/null
+          echo "Rebuild started on Vercel."

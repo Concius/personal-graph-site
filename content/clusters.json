@@ -1,0 +1,9 @@
+{
+  "$comment": "Default colours for each Group in Notion, keyed by the group name in lowercase. Filling Color, BgLight or BgDark on a Notion row overrides these for that row's whole group (the most common value in the group wins).",
+  "core": { "color": "#f59e0b", "bgLight": "#fef3c7", "bgDark": "#1c1917" },
+  "meta": { "color": "#94a3b8", "bgLight": "#f1f5f9", "bgDark": "#0f172a" },
+  "llm": { "color": "#10b981", "bgLight": "#d1fae5", "bgDark": "#022c22" },
+  "research": { "color": "#818cf8", "bgLight": "#e0e7ff", "bgDark": "#1e1b4b" },
+  "creative": { "color": "#ec4899", "bgLight": "#fce7f3", "bgDark": "#500724" },
+  "projects": { "color": "#f87171", "bgLight": "#fee2e2", "bgDark": "#450a0a" }
+}

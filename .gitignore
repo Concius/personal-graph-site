@@ -4,6 +4,10 @@ node_modules/
 # Build output
 dist/
 
+# Generated from Notion at build time
+public/data/
+public/media/
+
 # Environment variables
 .env
 .env.local
@@ -25,4 +29,3 @@ Thumbs.db
 # Logs
 *.log
 npm-debug.log*
-.vercel

@@ -1,184 +1,112 @@
-# Personal Graph Site
+# personal-graph-site
 
-A 3D graph-based personal website powered by Notion as a CMS.
+The source of [arthurandreazzamarinho.com](https://www.arthurandreazzamarinho.com): a personal site drawn as a 3D graph. Each page is a node, `[[links]]` between pages are edges, and nodes are coloured by cluster. Content is written in Notion and turned into static files when the site builds.
 
-## Features
+## How it works
 
-- **3D Force-Directed Graph**: Navigate your content spatially
-- **Notion Integration**: Manage content from Notion, updates automatically
-- **Windowing System**: Desktop-like experience with draggable, resizable windows
-- **Search**: Find nodes by name, description, or cluster
-- **Minimap**: Bird's-eye view of your graph
-- **Clusters**: Automatic grouping and color theming
+```
+Notion "Graph Nodes" database
+        │  npm run build (on Vercel)
+        ▼
+scripts/build-content.mjs ──► public/data/graph.json        nodes, links, cluster colours
+                          ──► public/data/pages/<slug>.json  each page as safe HTML
+                          ──► public/media/*                 images uploaded to Notion
+vite build ──────────────► dist/                             the app
+scripts/prerender.mjs ───► dist/<slug>/index.html            one real page per node, plus
+                                                             sitemap.xml, robots.txt, 404.html
+```
 
-## Prerequisites
+The site has no server code: visitors never talk to Notion, and the Notion key is only used during the build. Edits in Notion appear after the next build (every night, or when you trigger one; see "Publishing an edit").
 
-- Node.js 18+ installed
-- A Notion account
-- Vercel account (for deployment)
+## Writing content in Notion
 
-## Setup
+Each row of the **Graph Nodes** database is one page:
 
-### 1. Create Your Notion Database
+| Property | Type | What it does |
+| --- | --- | --- |
+| Name | Title | Page title |
+| Slug | Text | Its URL: `papers` becomes `/papers`. Lowercase letters, digits and `-`. Defaults to the name. |
+| Group | Select | Cluster (Core, Research, LLM…). Nodes in a group are pulled together and share a colour. |
+| Weight | Number | Node size (default 3) |
+| Description | Text | One sentence: shown in search, the page list, link previews and on empty pages |
+| Published | Checkbox | Only ticked rows are built. Untick drafts and private notes. |
+| Color, BgLight, BgDark | Text | Optional `#hex` colours for the row's whole group. Defaults live in `content/clusters.json`. |
 
-1. Open Notion and create a new **Full Page Database**
-2. Name it "Graph Nodes" (or whatever you prefer)
-3. Add these properties:
+Links between pages, which also become graph edges:
 
-| Property | Type | Description |
-|----------|------|-------------|
-| Name | Title | Node display name (required) |
-| Slug | Text | Unique ID for URLs, e.g., "my-project" |
-| Group | Select | Cluster name: Core, LLM, Research, Creative, Meta |
-| Weight | Number | Node size (1-10, default: 3) |
-| Description | Text | Short summary for search/preview |
-| Links To | Multi-select | Slugs of connected nodes |
-| Color | Text | Hex color for the group, e.g., "#10b981" |
-| BgLight | Text | Light gradient color, e.g., "#d1fae5" |
-| BgDark | Text | Dark gradient color, e.g., "#022c22" |
+- `[[papers]]` shows the page's name; `[[papers|my publications]]` shows your own words.
+- An @-mention of another Graph Nodes page, or a Notion link to one, works too.
+- Links to Notion pages that are not published keep their text but lose the link.
 
-4. Add some test entries to your database
+Supported blocks: paragraphs, headings (also toggle headings), bulleted, numbered and to-do lists with nesting, toggles, quotes, callouts, code, equations, dividers, images, videos (YouTube embeds), audio, files and PDFs, bookmarks and embeds (as link cards), tables, columns, synced blocks, table of contents, and links to pages.
 
-### 2. Create Notion Integration
+## Publishing an edit
 
-1. Go to [notion.so/my-integrations](https://www.notion.so/my-integrations)
-2. Click **"+ New integration"**
-3. Name it "Graph Site"
-4. Select your workspace
-5. Click **Submit**
-6. Copy the **Internal Integration Secret** (starts with `ntn_`)
+Vercel rebuilds the site:
 
-### 3. Connect Integration to Database
+- on every push to `main`,
+- every night at 06:17 UTC (`.github/workflows/rebuild.yml`),
+- when you press **Run workflow** on the repository's Actions tab → "Rebuild from Notion" (works from the GitHub mobile app).
 
-1. Open your Notion database
-2. Click **"..."** (menu) in the top right
-3. Click **"Connections"** → **"Add connections"**
-4. Find and select your "Graph Site" integration
+The nightly and manual rebuilds call a Vercel deploy hook stored in the `VERCEL_DEPLOY_HOOK` repository secret.
 
-### 4. Get Database ID
-
-1. Open your database in Notion
-2. Look at the URL: `https://notion.so/your-workspace/DATABASE_ID?v=...`
-3. Copy the `DATABASE_ID` part (it's a long string with dashes)
-
-### 5. Local Development
+## Local development
 
 ```bash
-# Clone/download the project
-cd personal-graph-site
-
-# Install dependencies
 npm install
-
-# Create .env file for local development
-cp .env.example .env.local
-
-# Edit .env.local and add your credentials:
-# NOTION_API_KEY=ntn_your_key_here
-# NOTION_DATABASE_ID=your_database_id_here
-
-# Start development server (uses Vercel dev)
-npm run dev
+npm run dev        # http://localhost:5173
 ```
 
-Open `http://localhost:3000` in your browser.
+Without Notion credentials, `npm run dev` uses `content/sample.js`, an offline copy of the database. To use your real content, copy `.env.example` to `.env` and fill in `NOTION_API_KEY` and `NOTION_DATABASE_ID`; `npm run dev` then pulls a fresh snapshot each time it starts. `npm run content` refreshes the snapshot without restarting.
 
-### 6. Deploy to Vercel
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Snapshot (Notion or sample) + dev server |
+| `npm run build` | Production build; fails if Notion cannot be read |
+| `npm run build:sample` | Full build from the sample (what CI runs) |
+| `npm run preview` | Serve `dist/` locally |
+| `npm test` | Unit tests for the Notion client, renderer and graph model |
+| `npm run lint` | ESLint |
 
-1. Push your code to GitHub
-2. Go to [vercel.com](https://vercel.com) and import your repository
-3. In **Environment Variables**, add:
-   - `NOTION_API_KEY` = your integration secret
-   - `NOTION_DATABASE_ID` = your database ID
-4. Click **Deploy**
+## Configuration
 
-## Content Guide
+- `site.config.js`: name, title, description, profile links for search engines, the page that opens on `/`, and the music playlist.
+- `content/clusters.json`: default cluster colours.
+- `vercel.json`: security headers (including the Content Security Policy) and caching.
 
-### Adding Nodes
+### Music
 
-1. Create a new page in your Notion database
-2. Fill in the properties:
-   - **Name**: Display title
-   - **Slug**: URL-safe ID (lowercase, hyphens)
-   - **Group**: Select a cluster
-   - **Weight**: 1-10 (bigger = larger node)
-   - **Description**: Brief summary
-3. Write your content in the page body
+The music panel plays YouTube videos in YouTube's own embedded player. Add a playlist ID or a list of videos in `site.config.js`:
 
-### Creating Links
-
-Use the **Links To** property to connect nodes:
-1. Add the slug of the target node as a multi-select option
-2. Links appear as edges in the graph
-
-### Internal Links in Content
-
-To create clickable links to other nodes in your content:
-1. In Notion, create a link with text `[[slug]]`
-2. It will render as a styled internal link
-
-Example: `[[my-project]]` becomes a clickable link to the "my-project" node.
-
-### Cluster Colors
-
-When you create the first node in a cluster, set its colors:
-- **Color**: Main color for nodes (e.g., `#10b981`)
-- **BgLight**: Top gradient color (e.g., `#d1fae5`)
-- **BgDark**: Bottom gradient color (e.g., `#022c22`)
-
-Subsequent nodes in that cluster will inherit these colors.
-
-### Suggested Clusters
-
-| Cluster | Purpose | Suggested Color |
-|---------|---------|-----------------|
-| Core | Central/home nodes | `#f59e0b` (amber) |
-| LLM | AI/ML projects | `#10b981` (emerald) |
-| Research | Academic work | `#6366f1` (indigo) |
-| Creative | Art/personal | `#ec4899` (pink) |
-| Meta | About/misc | `#64748b` (slate) |
-
-## Project Structure
-
-```
-personal-graph-site/
-├── api/
-│   ├── notion.js          # Fetches database (nodes, links, clusters)
-│   └── notion-page.js     # Fetches individual page content
-├── src/
-│   ├── main.js            # App initialization and graph logic
-│   └── data.js            # API fetch functions
-├── index.html             # Main page with styles
-├── package.json
-├── vercel.json            # Deployment config
-└── vite.config.js
+```js
+music: {
+  playlistId: '',                          // e.g. 'PLxxxxxxxx'
+  tracks: [{ id: 'VIDEO_ID', title: 'Track name' }],
+},
 ```
 
-## Troubleshooting
+YouTube's rules apply: the player stays visible with its own controls, and closing the panel pauses it. With nothing configured the music button is hidden. Never put audio files in `public/`: everything there is published.
 
-### "Failed to load graph"
-- Check that your Notion integration has access to the database
-- Verify environment variables are set correctly
-- Check browser console for specific error messages
+## Deployment (Vercel)
 
-### Nodes not appearing
-- Ensure your database has the correct property names (case-sensitive)
-- Check that nodes have a valid Group selected
+Project settings: framework **Vite**, Node.js **24.x**, build command and output directory come from `vercel.json`. Environment variables for Production and Preview:
 
-### Links not showing
-- Verify the slug in "Links To" matches an existing node's Slug exactly
-- Slugs are case-sensitive
+- `NOTION_API_KEY`: the integration secret. Share only the Graph Nodes database (or its parent page) with the integration.
+- `NOTION_DATABASE_ID`: the database ID.
 
-### Content not loading
-- The integration needs access to read page content
-- Check that the page isn't empty
+## Project layout
 
-## Security Notes
+```
+index.html            page shell: landmarks, head tags, slots for prerendered content
+site.config.js        site-wide settings
+content/              cluster colours and the offline sample
+lib/                  build-time code: Notion client, HTML renderer, graph model (tested)
+scripts/              build-content.mjs and prerender.mjs
+src/                  the app, one module per part: graph, windows, search, page list,
+                      minimap, music, settings, background, router
+test/                 node:test unit tests
+```
 
-- Never commit your `.env.local` file
-- The API key is only used server-side (in Vercel Functions)
-- Client-side code never sees the API key
+## Licence
 
-## License
-
-MIT
+MIT, see [LICENSE](LICENSE).
