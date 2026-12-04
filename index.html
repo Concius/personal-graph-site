@@ -40,19 +40,42 @@
         role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="search-results">
       <ul id="search-results" role="listbox" aria-label="Matching pages" hidden></ul>
     </div>
-    <section id="music" aria-label="Music" hidden>
-      <button id="music-toggle" class="icon-btn" type="button" aria-expanded="false" aria-controls="music-panel">
-        <span aria-hidden="true">♪</span><span class="label">Music</span>
+    <section id="music" aria-label="Music player" hidden>
+      <button id="music-mini" class="icon-btn music-mini" type="button" aria-label="Show music player" aria-expanded="false" aria-controls="music-panel" hidden>
+        <span class="music-eq" aria-hidden="true"><i></i><i></i><i></i></span>
       </button>
-      <div id="music-panel" class="panel" hidden>
-        <div id="music-frame"></div>
-        <div class="music-controls">
-          <button id="music-prev" type="button" aria-label="Previous track">⏮</button>
-          <span id="music-track" aria-live="polite"></span>
-          <button id="music-next" type="button" aria-label="Next track">⏭</button>
+      <div id="music-panel" class="panel music-panel">
+        <div class="music-top">
+          <div id="music-cover" class="music-cover" aria-hidden="true"></div>
+          <div class="music-meta">
+            <div id="music-title" class="music-title"></div>
+            <div id="music-artist" class="music-artist"></div>
+          </div>
+          <button id="music-hide" class="music-icon-btn" type="button" aria-label="Minimize music player" aria-controls="music-panel"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 15l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         </div>
-        <ol id="music-list" aria-label="Tracks"></ol>
-        <p class="music-note">Plays from YouTube. Closing this panel pauses it.</p>
+        <div class="music-controls">
+          <button id="music-prev" class="music-icon-btn" type="button" aria-label="Previous track"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M6 6h2v12H6zM9.5 12 18 18V6z" fill="currentColor"/></svg></button>
+          <button id="music-play" class="music-play" type="button" aria-label="Play">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" class="icon-play"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" class="icon-pause"><path d="M6 5h4v14H6zM14 5h4v14h-4z" fill="currentColor"/></svg>
+          </button>
+          <button id="music-next" class="music-icon-btn" type="button" aria-label="Next track"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" fill="currentColor"/></svg></button>
+          <div class="music-volume">
+            <button id="music-mute" class="music-icon-btn" type="button" aria-label="Mute" aria-pressed="false">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" class="icon-sound"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" class="icon-muted"><path d="M4 9v6h4l5 4V5L8 9H4z" fill="currentColor"/><path d="M16 9l5 6M21 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            </button>
+            <input id="music-volume" type="range" min="0" max="100" value="60" aria-label="Volume">
+          </div>
+        </div>
+        <div class="music-progress">
+          <span id="music-time" class="music-time">0:00</span>
+          <input id="music-seek" type="range" min="0" max="1000" value="0" aria-label="Position in track" aria-valuetext="0:00">
+          <span id="music-duration" class="music-time">0:00</span>
+        </div>
+        <button id="music-list-toggle" class="music-list-toggle" type="button" aria-expanded="false" aria-controls="music-list"></button>
+        <ol id="music-list" class="music-list" hidden></ol>
+        <p id="music-credit" class="music-credit"></p>
       </div>
     </section>
   </header>
@@ -86,10 +109,13 @@
     <button id="settings-btn" class="icon-btn" type="button" aria-haspopup="dialog" aria-label="Settings">
       <span aria-hidden="true">⚙</span>
     </button>
-    <p id="instructions" class="panel">
-      <span class="mouse-only">Click a node to open it · Drag to rotate · Scroll to zoom · Press / to search</span>
-      <span class="touch-only">Tap a node to open it · Drag to rotate · Pinch to zoom</span>
-    </p>
+    <button id="instructions" class="panel" type="button" aria-expanded="true">
+      <span class="help-icon" aria-hidden="true">!</span>
+      <span id="instructions-text" class="help-text">
+        <span class="mouse-only">Click a node to open it · Drag to rotate · Scroll to zoom · Press / to search</span>
+        <span class="touch-only">Tap a node to open it · Drag to rotate · Pinch to zoom</span>
+      </span>
+    </button>
   </div>
 
 
@@ -115,16 +141,36 @@
           <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-minimap" data-setting="showMinimap"></button>
         </div>
         <div class="setting-row">
-          <span class="setting-label" id="lbl-music">Show music player</span>
-          <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-music" data-setting="showMusicPlayer"></button>
-        </div>
-        <div class="setting-row">
           <span class="setting-label" id="lbl-instructions">Show instructions</span>
           <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-instructions" data-setting="showInstructions"></button>
         </div>
         <div class="setting-row">
           <span class="setting-label" id="lbl-cluster">Show cluster name</span>
           <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-cluster" data-setting="showClusterIndicator"></button>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="graphics-heading">
+        <h3 id="graphics-heading">Graphics</h3>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="lbl-effects">Lighting and water</div>
+            <div class="setting-description" id="desc-effects">A sun, glossy nodes and reflective water. Turn this off on slower computers and phones.</div>
+          </div>
+          <button type="button" class="toggle-switch" role="switch" aria-checked="false" aria-labelledby="lbl-effects" aria-describedby="desc-effects" data-setting="effects"></button>
+        </div>
+      </section>
+      <section class="settings-section" aria-labelledby="music-heading">
+        <h3 id="music-heading">Music</h3>
+        <div class="setting-row">
+          <span class="setting-label" id="lbl-music">Show music player</span>
+          <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-music" data-setting="showMusicPlayer"></button>
+        </div>
+        <div class="setting-row">
+          <div>
+            <div class="setting-label" id="lbl-autoplay">Play music automatically</div>
+            <div class="setting-description" id="desc-autoplay">Starts with your first click, tap or key press. Browsers block sound before that.</div>
+          </div>
+          <button type="button" class="toggle-switch" role="switch" aria-checked="true" aria-labelledby="lbl-autoplay" aria-describedby="desc-autoplay" data-setting="autoplayMusic"></button>
         </div>
       </section>
       <section class="settings-section" aria-labelledby="windows-heading">

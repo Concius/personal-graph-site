@@ -1,6 +1,7 @@
 /** Visitor preferences (kept in localStorage) and the settings dialog. */
 import { $, el } from './dom.js';
 import { THEMES, setTheme, themePreview } from './background.js';
+import site from '../site.config.js';
 
 const KEY = 'graphSiteSettings';
 const DEFAULTS = {
@@ -10,7 +11,22 @@ const DEFAULTS = {
   showInstructions: true,
   showClusterIndicator: true,
   openInTabs: true,
+  autoplayMusic: site.music?.autoplay !== false,
+  effects: 'auto', // 'auto' | 'on' | 'off'
 };
+
+/** Lighting and water default to on for desktops and off for phones, tablets and data-saver mode. */
+export function effectsByDefault() {
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const narrow = matchMedia('(max-width: 700px)').matches;
+  const saveData = navigator.connection?.saveData === true;
+  const cores = navigator.hardwareConcurrency || 8;
+  return !coarse && !narrow && !saveData && cores >= 4;
+}
+
+export function effectsOn() {
+  return settings.effects === 'on' || (settings.effects === 'auto' && effectsByDefault());
+}
 
 export const settings = { ...DEFAULTS };
 const listeners = new Set();
@@ -26,6 +42,7 @@ function load() {
     for (const key of Object.keys(DEFAULTS)) {
       if (typeof saved[key] === typeof DEFAULTS[key]) settings[key] = saved[key];
     }
+    if (!['auto', 'on', 'off'].includes(settings.effects)) settings.effects = 'auto';
     if (!THEMES[settings.theme]) settings.theme = DEFAULTS.theme;
   } catch { /* storage unavailable or corrupted: keep defaults */ }
 }
@@ -40,13 +57,21 @@ function apply() {
   show('instructions', settings.showInstructions);
   show('cluster-indicator', settings.showClusterIndicator);
   document.querySelectorAll('.toggle-switch[data-setting]').forEach((toggle) => {
-    toggle.setAttribute('aria-checked', String(Boolean(settings[toggle.dataset.setting])));
+    const key = toggle.dataset.setting;
+    toggle.setAttribute('aria-checked', String(key === 'effects' ? effectsOn() : Boolean(settings[key])));
   });
   document.querySelectorAll('.theme-option').forEach((option) => {
     option.setAttribute('aria-pressed', String(option.dataset.theme === settings.theme));
   });
   setTheme(settings.theme);
   for (const listener of listeners) listener(settings);
+}
+
+/** Changes one setting from code (for example when effects turn themselves off). */
+export function setSetting(key, value) {
+  settings[key] = value;
+  save();
+  apply();
 }
 
 export function refreshThemePreviews() {
@@ -77,7 +102,9 @@ export function initSettings() {
   document.querySelectorAll('.toggle-switch[data-setting]').forEach((toggle) => {
     toggle.addEventListener('click', () => {
       const key = toggle.dataset.setting;
-      settings[key] = !settings[key];
+      if (toggle.getAttribute('aria-disabled') === 'true') return;
+      if (key === 'effects') settings.effects = effectsOn() ? 'off' : 'on';
+      else settings[key] = !settings[key];
       save();
       apply();
     });

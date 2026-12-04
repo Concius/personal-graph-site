@@ -16,6 +16,21 @@ export const THEMES = {
 };
 
 const state = { theme: 'clusters', cluster: null, clusters: {} };
+const listeners = new Set();
+
+/** Calls back with {light, dark, accent} whenever the background changes. */
+export function onBackgroundChange(callback) {
+  listeners.add(callback);
+}
+
+/** The colours currently behind the graph. */
+export function currentBackground() {
+  const cluster = state.clusters[state.cluster];
+  const theme = THEMES[state.theme];
+  return state.theme === 'clusters'
+    ? { light: safeColor(cluster?.bgLight, '#fef3c7'), dark: safeColor(cluster?.bgDark, '#1c1917'), accent: safeColor(cluster?.color, '#f59e0b') }
+    : { light: theme.bgLight, dark: theme.bgDark, accent: safeColor(cluster?.color, '#f59e0b') };
+}
 
 export function setClusters(clusters) {
   state.clusters = clusters || {};
@@ -55,6 +70,8 @@ function render() {
       bg.style.background = `${tint}linear-gradient(to bottom, ${theme.bgLight} 0%, ${theme.bgDark} 100%)`;
     }
   }
+  const colors = currentBackground();
+  for (const listener of listeners) listener(colors);
   const indicator = $('#cluster-indicator');
   if (indicator && cluster) {
     indicator.querySelector('.name').textContent = cluster.name;

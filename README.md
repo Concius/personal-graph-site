@@ -76,16 +76,30 @@ Without Notion credentials, `npm run dev` uses `content/sample.js`, an offline c
 
 ### Music
 
-The music panel plays YouTube videos in YouTube's own embedded player. Add a playlist ID or a list of videos in `site.config.js`:
+The music player plays audio files listed in `site.config.js`. Only use music you are allowed to publish: your own, public domain (CC0) or Creative Commons, and credit it as its licence asks (the player shows a credit line for the track playing). Put the files in `public/music/` and list them:
 
 ```js
 music: {
-  playlistId: '',                          // e.g. 'PLxxxxxxxx'
-  tracks: [{ id: 'VIDEO_ID', title: 'Track name' }],
+  autoplay: true,
+  tracks: [
+    {
+      src: '/music/outer-space.mp3',
+      title: 'Outer Space Loop',
+      artist: 'Artist name',
+      license: 'CC0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/',
+      sourceUrl: 'https://opengameart.org/content/outer-space-loop',
+      cover: '/music/outer-space.jpg', // optional
+    },
+  ],
 },
 ```
 
-YouTube's rules apply: the player stays visible with its own controls, and closing the panel pauses it. With nothing configured the music button is hidden. Never put audio files in `public/`: everything there is published.
+Browsers block sound until the visitor clicks, taps or presses a key, so with `autoplay` on, music starts at that first interaction. Visitors can turn autoplay off, mute or hide the player in Settings, and the player remembers their volume and pause. With no tracks listed, the player is hidden. Keep files small (128–160 kbps MP3, a few MB each): everything in `public/` is downloaded by visitors and stored in git.
+
+### Lighting and water
+
+Settings → Graphics → "Lighting and water" adds a sky in the theme's colours, a sun with a soft glow, glossy spheres and reflective water under the graph (`src/effects.js`). It is on by default for desktops and off for phones, tablets and data-saver mode, and it switches itself off if the frame rate stays under 28 fps. Visitors' own choice in Settings always wins.
 
 ## Deployment (Vercel)
 

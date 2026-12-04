@@ -19,6 +19,8 @@ export async function createGraph(container, data, { onNodeClick }) {
   const geometries = new Map();
   const meshes = new Map();
   let highlight = null; // null = everything lit, else a Set of node IDs
+  let materialKind = 'lambert'; // 'standard' when the lighting effects are on
+  let cameraFloor = null; // with water on, the camera stays above this height
   let cameraTouched = false; // once the visitor or a page moves the camera, stop re-framing the graph
 
   const radiusOf = (node) => Math.cbrt(node.weight || 1) * 4;
@@ -28,16 +30,19 @@ export async function createGraph(container, data, { onNodeClick }) {
     return geometries.get(key);
   };
   const baseColor = (node) => safeColor(clusters[node.group]?.color, '#818cf8');
+  const makeMaterial = (node) => (materialKind === 'standard'
+    ? new THREE.MeshStandardMaterial({ color: baseColor(node), roughness: 0.32, metalness: 0.12, transparent: true, opacity: 0.95 })
+    : new THREE.MeshLambertMaterial({ color: baseColor(node), transparent: true, opacity: 0.92 }));
 
-  const graph = new ForceGraph3D(container, { rendererConfig: { antialias: true, alpha: true, powerPreference: 'low-power' } })
+  // Orbit controls keep "up" pointing up, which a horizon and water need.
+  const graph = new ForceGraph3D(container, { controlType: 'orbit', rendererConfig: { antialias: true, alpha: true, powerPreference: 'default' } })
     .width(container.clientWidth || window.innerWidth)
     .height(container.clientHeight || window.innerHeight)
     .backgroundColor('rgba(0,0,0,0)')
     .showNavInfo(false)
     .nodeLabel((node) => `<div class="graph-label">${escapeHtml(node.name)}</div>`)
     .nodeThreeObject((node) => {
-      const material = new THREE.MeshLambertMaterial({ color: baseColor(node), transparent: true, opacity: 0.92 });
-      const mesh = new THREE.Mesh(geometryFor(radiusOf(node)), material);
+      const mesh = new THREE.Mesh(geometryFor(radiusOf(node)), makeMaterial(node));
       meshes.set(node.id, mesh);
       return mesh;
     })
@@ -88,34 +93,67 @@ export async function createGraph(container, data, { onNodeClick }) {
     else graph.resumeAnimation();
   });
 
+  const applyHighlight = () => {
+    for (const node of data.nodes) {
+      const mesh = meshes.get(node.id);
+      if (!mesh) continue;
+      const lit = !highlight || highlight.has(node.id);
+      mesh.material.color.set(lit ? baseColor(node) : DIM_COLOR);
+      mesh.material.opacity = lit ? (materialKind === 'standard' ? 0.95 : 0.92) : 0.18;
+    }
+  };
+
   return {
     nodes: data.nodes,
     links: data.links,
+    THREE,
+    instance: graph,
     camera: () => graph.camera(),
 
-    /** Flies the camera to a node, far enough back to see its neighbours. */
+    /** Flies the camera toward a node from the side it is already viewed from, far enough back to see its neighbours. */
     focusNode(node) {
       cameraTouched = true;
       const target = data.nodes.find((n) => n.id === node.id) || node;
       if (target.x === undefined) return;
       const distance = 160 + radiusOf(target) * 8;
-      const length = Math.hypot(target.x, target.y, target.z);
-      const position = length < 1
-        ? { x: 0, y: 0, z: distance }
-        : { x: target.x * (1 + distance / length), y: target.y * (1 + distance / length), z: target.z * (1 + distance / length) };
+      const camera = graph.camera().position;
+      const direction = new THREE.Vector3(camera.x - target.x, camera.y - target.y, camera.z - target.z);
+      if (direction.lengthSq() < 1) direction.set(0, 0, 1);
+      direction.normalize();
+      if (cameraFloor !== null) direction.y = Math.max(direction.y, 0.18); // stay above the water
+      direction.normalize().multiplyScalar(distance);
+      const position = { x: target.x + direction.x, y: target.y + direction.y, z: target.z + direction.z };
+      if (cameraFloor !== null) position.y = Math.max(position.y, cameraFloor);
       graph.cameraPosition(position, { x: target.x, y: target.y, z: target.z }, reducedMotion() ? 0 : 1000);
+    },
+
+    /** 'standard' (lit, shiny) or 'lambert' (flat, cheap) sphere materials. */
+    setMaterialKind(kind) {
+      if (kind === materialKind) return;
+      materialKind = kind;
+      for (const node of data.nodes) {
+        const mesh = meshes.get(node.id);
+        if (!mesh) continue;
+        mesh.material.dispose();
+        mesh.material = makeMaterial(node);
+      }
+      applyHighlight();
+    },
+
+    /** Lowest height the camera may fly to (null for no limit). */
+    setCameraFloor(y) {
+      cameraFloor = y;
+    },
+
+    /** Re-frames the whole graph unless the visitor has already moved the camera. */
+    reframe() {
+      if (!cameraTouched) graph.zoomToFit(reducedMotion() ? 0 : 600, 60);
     },
 
     /** Lights only the nodes in `ids` (a Set), or every node when null. Updates materials in place. */
     setHighlight(ids) {
       highlight = ids && ids.size !== data.nodes.length ? ids : null;
-      for (const node of data.nodes) {
-        const mesh = meshes.get(node.id);
-        if (!mesh) continue;
-        const lit = !highlight || highlight.has(node.id);
-        mesh.material.color.set(lit ? baseColor(node) : DIM_COLOR);
-        mesh.material.opacity = lit ? 0.92 : 0.18;
-      }
+      applyHighlight();
       graph.linkColor(graph.linkColor());
     },
   };

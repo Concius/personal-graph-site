@@ -16,13 +16,11 @@ export default {
   locale: 'en',
   // The page that opens when someone lands on "/". Set to null to start on the bare graph.
   openOnStart: 'home',
-  // Music: YouTube videos played in the visible YouTube player inside the music panel.
-  // Either a playlist ID ("PL…") or a list of { id: 'VIDEO_ID', title: 'Shown in the track list' }.
-  // With neither, the music button is hidden.
+  // Music: audio files you are allowed to publish (your own, public domain or Creative Commons).
+  // Put the files in public/music/ and list them here. The player stays hidden while the list is empty.
+  // Each track: { src: '/music/file.mp3', title, artist, license, licenseUrl, sourceUrl, cover? ('/music/file.jpg') }
   music: {
-    playlistId: '',
-    tracks: [
-      { id: 'Q7zrsZrbDhM', title: 'Your Own Personal Universe' },
-    ],
+    autoplay: true, // starts on the visitor's first click or key press; they can turn it off in Settings
+    tracks: [],
   },
 };

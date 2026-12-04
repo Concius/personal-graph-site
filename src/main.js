@@ -2,17 +2,20 @@ import './styles.css';
 import site from '../site.config.js';
 import { $, el, toast } from './dom.js';
 import { loadGraph } from './data.js';
-import { initSettings, refreshThemePreviews, settings } from './settings.js';
-import { setActiveCluster, setClusters } from './background.js';
+import { effectsOn, initSettings, onSettingsChange, refreshThemePreviews, setSetting, settings } from './settings.js';
+import { currentBackground, onBackgroundChange, setActiveCluster, setClusters } from './background.js';
 import { initSearch, nodeMatches } from './search.js';
 import { initNodeIndex } from './node-index.js';
 import { activeWindowNode, initWindows, openPage } from './windows.js';
 import { onNavigate, showInUrl, slugFromLocation } from './router.js';
 import { initMusic } from './music.js';
+import { initHelp } from './help.js';
 
 let graph = null;
 let pendingFocus = null;
 let pushNext = false;
+let effects = null;
+let effectsBusy = false;
 
 // Each part starts on its own, so one failure (say, no WebGL) does not take the others down.
 function safely(name, fn) {
@@ -26,6 +29,39 @@ function safely(name, fn) {
 
 safely('settings', initSettings);
 safely('music', initMusic);
+safely('help', initHelp);
+
+/** Turns the lighting-and-water look on or off to match the setting. */
+async function syncEffects() {
+  if (!graph || effectsBusy) return;
+  const want = effectsOn();
+  if (want && !effects) {
+    effectsBusy = true;
+    try {
+      const { enableEffects } = await import('./effects.js');
+      effects = await enableEffects(graph, {
+        colors: currentBackground(),
+        onSlow: () => {
+          if (settings.effects !== 'auto') return; // the visitor asked for them: leave them on
+          setSetting('effects', 'off');
+          toast('Lighting and water were turned off to keep the graph smooth. You can turn them back on in Settings.', 8000);
+        },
+      });
+    } catch (error) {
+      console.error('[effects]', error);
+      effects = null;
+      toast('Lighting and water could not start in this browser.');
+    } finally {
+      effectsBusy = false;
+    }
+    if (!effectsOn()) syncEffects();
+  } else if (!want && effects) {
+    effects.disable();
+    effects = null;
+  }
+}
+onSettingsChange(() => { syncEffects(); });
+onBackgroundChange((colors) => effects?.setColors(colors));
 
 function setStatus(text, kind = 'loading', action = null) {
   const container = $('#graph-container');
@@ -116,6 +152,7 @@ async function start() {
       onNodeClick: (node) => openNode(nodesById.get(node.id) || node),
     });
     setStatus(null);
+    syncEffects();
     const { initMinimap } = await import('./minimap.js');
     safely('minimap', () => initMinimap(graph, clusters, {
       onPick: (node) => { graph.focusNode(node); setActiveCluster(node.group); },
@@ -128,6 +165,7 @@ async function start() {
   } catch (error) {
     console.error('[graph]', error);
     setStatus('The 3D view is not available in this browser. Use Pages or search to read the site.', 'error');
+    document.querySelector('.toggle-switch[data-setting="effects"]')?.setAttribute('aria-disabled', 'true');
     const minimap = $('#minimap-container');
     if (minimap) minimap.hidden = true;
   }
